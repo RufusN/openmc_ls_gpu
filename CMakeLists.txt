@@ -13,6 +13,11 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+# Define the C++ standard
+#set(CMAKE_CXX_STANDARD 17)
+#set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+
 # Set module path
 set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules)
 
@@ -27,15 +32,15 @@ endif()
 
 option(profile  "Compile with profiling flags"                   OFF)
 option(debug    "Compile with debug flags"                       OFF)
-option(optimize "Turn on all compiler optimization flags"        OFF)
+option(optimize "Turn on all compiler optimization flags"        ON)
 option(coverage "Compile with coverage analysis flags"           OFF)
 option(dagmc    "Enable support for DAGMC (CAD) geometry"        OFF)
 option(new_w    "Use Ben Forget's Rational Fraction Approximation of Faddeeva W(z)" ON)
 option(device_history "Enable history-based transport on device" OFF)
 
-option(device_printf  "Enable printf statements on device"       ON)
+option(device_printf  "Enable printf statements on device"       OFF) # !
 option(disable_xs_cache "Disable Micro XS cache"       ON)
-option(cuda_thrust_sort "Enable on-device sorting via CUDA Thrust (NVIDIA devices only)"       OFF)
+option(cuda_thrust_sort "Enable on-device sorting via CUDA Thrust (NVIDIA devices only)"       ON) # !
 option(hip_thrust_sort "Enable on-device sorting via HIP Thrust (AMD devices only)"       OFF)
 option(sycl_sort "Enable on-device sorting via SYCL OneAPI DPL (Intel devices only)"       OFF)
 
@@ -472,12 +477,20 @@ add_executable(openmc src/main.cpp)
 target_compile_options(openmc PRIVATE ${cxxflags})
 target_include_directories(openmc PRIVATE ${CMAKE_BINARY_DIR}/include)
 target_link_libraries(openmc libopenmc)
+#this was empty
 
 # Ensure C++17 standard is used (required for Intel OneDPL on-device sorting)
 set_target_properties(
   #openmc libopenmc faddeeva
     openmc libopenmc
     PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+
+
+# Link necessary libraries (after add_executable)
+#if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+#    target_link_libraries(openmc PUBLIC stdc++fs)  # Link stdc++fs for filesystem
+#endif()
+#this was private
 
 #===============================================================================
 # Python package

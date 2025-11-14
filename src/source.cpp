@@ -142,6 +142,31 @@ IndependentSource::IndependentSource(pugi::xml_node node)
       energy_ = UPtrDist {new Watt(0.988e6, 2.249e-6)};
     }
   }
+  // Check for constraints node. For backwards compatibility, if no constraints
+  // node is given, still try searching for domain constraints from top-level
+  // node.
+  pugi::xml_node constraints_node = node.child("constraints");
+  if (constraints_node) {
+    node = constraints_node;
+  }
+
+  // Check for domains to reject from
+  if (check_for_node(node, "domain_type")) {
+    std::string domain_type = get_node_value(node, "domain_type");
+    if (domain_type == "cell") {
+      domain_type_ = DomainType::CELL;
+    } else if (domain_type == "material") {
+      domain_type_ = DomainType::MATERIAL;
+    } else if (domain_type == "universe") {
+      domain_type_ = DomainType::UNIVERSE;
+    } else {
+      fatal_error(
+        std::string("Unrecognized domain type for constraint: " + domain_type));
+    }
+
+    auto ids = get_node_array<int>(node, "domain_ids");
+    domain_ids_.insert(ids.begin(), ids.end());
+  }
 }
 
 Particle::Bank IndependentSource::sample(uint64_t* seed) const
@@ -369,9 +394,12 @@ void initialize_fixed_source()
 #pragma omp parallel for
   for (int64_t i = 0; i < simulation::work_per_rank; ++i) {
     // initialize random number seed
+      // device_work_index is a raw pointer on this branch; guard before use
+    const int64_t* dwi = simulation::device_work_index;  // may be nullptr
+    const int64_t  base =
+        (dwi != nullptr) ? dwi[mpi::rank] : simulation::work_index[mpi::rank];
     int64_t id = (simulation::total_gen + overall_generation() - 1) *
-                   settings::n_particles +
-                 simulation::device_work_index[mpi::rank] + i + 1;
+       settings::n_particles + base + i + 1;
     uint64_t seed = init_seed(id, STREAM_SOURCE);
 
     // sample external source distribution

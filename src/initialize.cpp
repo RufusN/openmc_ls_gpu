@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdlib> // for getenv
 #include <cstring>
-#include <filesystem>
+//#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -303,10 +303,10 @@ void read_input_xml()
   // Initialize distribcell_filters
   prepare_distribcell();
     
-  // Read plots.xml if it exists
-  if (std::filesystem::exists("plots.xml")) {
-    read_plots_xml();
-  }
+  // // Read plots.xml if it exists
+  // if (std::filesystem::exists("plots.xml")) {
+  //   read_plots_xml();
+  // }
 
   if (settings::run_mode == RunMode::PLOTTING) {
     if (mpi::master && settings::verbosity >= 5) print_plot();

@@ -154,9 +154,7 @@ void validate_random_ray_inputs()
   // Validate external sources
   ///////////////////////////////////////////////////////////////////
   if (settings::run_mode == RunMode::FIXED_SOURCE) {
-    fatal_error("Fixed source mode not yet supported");
     // TODO: Add domain constraints to external sources
-    /*
     if (model::external_sources.size() < 1) {
       fatal_error("Must provide a particle source (in addition to ray source) "
                   "in fixed source random ray mode.");
@@ -198,7 +196,6 @@ void validate_random_ray_inputs()
           "external sources in random ray mode.");
       }
     }
-    */
   }
 
   // Validate plotting files
@@ -262,6 +259,7 @@ RandomRaySimulation::RandomRaySimulation()
   case RandomRaySourceShape::LINEAR:
   case RandomRaySourceShape::LINEAR_XY:
     ls_domain_ = new LinearSourceDomain();
+    domain_ = ls_domain_;
     break;
   default:
     fatal_error("Unknown random ray source shape");
@@ -271,47 +269,47 @@ RandomRaySimulation::RandomRaySimulation()
 // returns 1 - exp(-tau)
 // Equivalent to -(_expm1f(-tau)), but faster
 // Written by Colin Josey.
-float cjosey_exponential(float tau)
-{
-  constexpr float c1n = -1.0000013559236386308f;
-  constexpr float c2n = 0.23151368626911062025f;
-  constexpr float c3n = -0.061481916409314966140f;
-  constexpr float c4n = 0.0098619906458127653020f;
-  constexpr float c5n = -0.0012629460503540849940f;
-  constexpr float c6n = 0.00010360973791574984608f;
-  constexpr float c7n = -0.000013276571933735820960f;
-
-  constexpr float c0d = 1.0f;
-  constexpr float c1d = -0.73151337729389001396f;
-  constexpr float c2d = 0.26058381273536471371f;
-  constexpr float c3d = -0.059892419041316836940f;
-  constexpr float c4d = 0.0099070188241094279067f;
-  constexpr float c5d = -0.0012623388962473160860f;
-  constexpr float c6d = 0.00010361277635498731388f;
-  constexpr float c7d = -0.000013276569500666698498f;
-
-  float x = -tau;
-
-  float den = c7d;
-  den = den * x + c6d;
-  den = den * x + c5d;
-  den = den * x + c4d;
-  den = den * x + c3d;
-  den = den * x + c2d;
-  den = den * x + c1d;
-  den = den * x + c0d;
-
-  float num = c7n;
-  num = num * x + c6n;
-  num = num * x + c5n;
-  num = num * x + c4n;
-  num = num * x + c3n;
-  num = num * x + c2n;
-  num = num * x + c1n;
-  num = num * x;
-
-  return num / den;
-}
+//float cjosey_exponential(float tau)
+//{
+//  constexpr float c1n = -1.0000013559236386308f;
+//  constexpr float c2n = 0.23151368626911062025f;
+//  constexpr float c3n = -0.061481916409314966140f;
+//  constexpr float c4n = 0.0098619906458127653020f;
+//  constexpr float c5n = -0.0012629460503540849940f;
+//  constexpr float c6n = 0.00010360973791574984608f;
+//  constexpr float c7n = -0.000013276571933735820960f;
+//
+//  constexpr float c0d = 1.0f;
+//  constexpr float c1d = -0.73151337729389001396f;
+//  constexpr float c2d = 0.26058381273536471371f;
+//  constexpr float c3d = -0.059892419041316836940f;
+//  constexpr float c4d = 0.0099070188241094279067f;
+//  constexpr float c5d = -0.0012623388962473160860f;
+//  constexpr float c6d = 0.00010361277635498731388f;
+//  constexpr float c7d = -0.000013276569500666698498f;
+//
+//  float x = -tau;
+//
+//  float den = c7d;
+//  den = den * x + c6d;
+//  den = den * x + c5d;
+//  den = den * x + c4d;
+//  den = den * x + c3d;
+//  den = den * x + c2d;
+//  den = den * x + c1d;
+//  den = den * x + c0d;
+//
+//  float num = c7n;
+//  num = num * x + c6n;
+//  num = num * x + c5n;
+//  num = num * x + c4n;
+//  num = num * x + c3n;
+//  num = num * x + c2n;
+//  num = num * x + c1n;
+//  num = num * x;
+//
+//  return num / den;
+//}
 
 void RandomRaySimulation::simulate()
 {
