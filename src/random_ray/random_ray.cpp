@@ -430,7 +430,7 @@ float flat_source_flux_attenuation(
   float sigma_t =
     RandomRaySimulation::domain_->sigma_t_[s.material * negroups + g];
   float tau = sigma_t * s.distance; // 1
-  float exponential = cjosey_exponential(tau); // exponential = 1 - exp(-tau) // ????
+  float exponential = cjosey_exponential2(tau); // exponential = 1 - exp(-tau) // ????
   float new_delta_psi =
     (psi - RandomRaySimulation::domain_->source_[source_element]) * exponential; // 2
 

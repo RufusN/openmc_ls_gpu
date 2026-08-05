@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.22 FATAL_ERROR)
 project(openmc C CXX)
+find_package(OpenMP REQUIRED)
+
 
 # Set version numbers
 set(OPENMC_VERSION_MAJOR 0)
@@ -35,9 +37,10 @@ option(device_history "Enable history-based transport on device" OFF)
 
 option(device_printf  "Enable printf statements on device"       ON)
 option(disable_xs_cache "Disable Micro XS cache"       ON)
-option(cuda_thrust_sort "Enable on-device sorting via CUDA Thrust (NVIDIA devices only)"       OFF)
-option(hip_thrust_sort "Enable on-device sorting via HIP Thrust (AMD devices only)"       OFF)
-option(sycl_sort "Enable on-device sorting via SYCL OneAPI DPL (Intel devices only)"       OFF)
+option(cuda_thrust_sort "Enable on-device sorting via CUDA Thrust (NVIDIA devices only)" OFF)
+option(hip_thrust_sort "Enable on-device sorting via HIP Thrust (AMD devices only)" OFF)
+option(sycl_sort "Enable on-device sorting via SYCL OneAPI DPL (Intel devices only)" OFF)
+
 
 #===============================================================================
 # MPI for distributed-memory parallelism
