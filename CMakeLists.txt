@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.22 FATAL_ERROR)
 project(openmc C CXX)
+find_package(OpenMP REQUIRED)
 
 # Set version numbers
 set(OPENMC_VERSION_MAJOR 0)
