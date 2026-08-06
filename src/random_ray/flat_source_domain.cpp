@@ -25,6 +25,8 @@ namespace openmc {
 
 // Static Variable Declarations
 bool FlatSourceDomain::volume_normalized_flux_tallies_ {false};
+RandomRayVolumeEstimator FlatSourceDomain::volume_estimator_ {
+  RandomRayVolumeEstimator::HYBRID};
 
 FlatSourceDomain::FlatSourceDomain() : negroups_(data::mg.num_energy_groups_)
 {
@@ -50,6 +52,9 @@ FlatSourceDomain::FlatSourceDomain() : negroups_(data::mg.num_energy_groups_)
   volume_.resize(n_source_regions_, 0.0);
   volume_t_.resize(n_source_regions_, 0.0);
   was_hit_.resize(n_source_regions_, 0);
+  volume_naive_.resize(n_source_regions_, 0.0);
+  n_hits_.resize(n_source_regions_, 0);
+  external_source_present_.resize(n_source_regions_, 0);
 
   // Initialize element-wise arrays
   scalar_flux_new_.resize(n_source_elements_, 0.0);
@@ -135,6 +140,9 @@ void FlatSourceDomain::device_alloc()
   was_hit_.copy_to_device();
   volume_.copy_to_device();
   volume_t_.copy_to_device();
+  volume_naive_.copy_to_device();
+  n_hits_.copy_to_device();
+  external_source_present_.copy_to_device();
   position_recorded_.copy_to_device();
   position_.copy_to_device();
   scalar_flux_old_.copy_to_device();
@@ -276,6 +284,10 @@ void FlatSourceDomain::normalize_scalar_flux_and_volumes(
 // update the simulation-averaged cell-wise volume estimates
 #pragma omp target teams distribute parallel for
   for (int64_t sr = 0; sr < n_source_regions_; sr++) {
+    volume_naive_[sr] = volume_[sr] * normalization_factor;
+    if (was_hit_[sr]) {
+      n_hits_[sr]++;
+    }
     volume_t_[sr] += volume_[sr];
     volume_[sr] = volume_t_[sr] * volume_normalization_factor;
   }
@@ -294,6 +306,11 @@ int64_t FlatSourceDomain::add_source_to_scalar_flux()
   const int t = 0;
   const int a = 0;
 
+  // Hybrid/naive/simulation-averaged volume selection (ported from modern
+  // develop). Precompute host-side scalars for the device region.
+  const int estimator = static_cast<int>(volume_estimator_);
+  const double min_hits = 1.5 * simulation::current_batch; // MIN_HITS_PER_BATCH
+
 #pragma omp target teams distribute parallel for reduction(+ : n_hits)
   for (int sr = 0; sr < n_source_regions_; sr++) {
 
@@ -303,7 +320,18 @@ int64_t FlatSourceDomain::add_source_to_scalar_flux()
       n_hits++;
     }
 
-    double volume = volume_[sr];
+    const double volume_sim_avg = volume_[sr];
+    const double volume_naive = volume_naive_[sr];
+    const int is_small = (static_cast<double>(n_hits_[sr]) < min_hits);
+    double volume;
+    if (estimator == 0) { // NAIVE
+      volume = volume_naive;
+    } else if (estimator == 1) { // SIMULATION_AVERAGED
+      volume = volume_sim_avg;
+    } else { // HYBRID: naive in external-source or low-hit cells
+      volume = (external_source_present_[sr] || is_small) ? volume_naive
+                                                          : volume_sim_avg;
+    }
     int material = material_[sr];
     for (int g = 0; g < negroups_; g++) {
       int64_t idx = (sr * negroups_) + g;
@@ -319,11 +347,15 @@ int64_t FlatSourceDomain::add_source_to_scalar_flux()
         float sigma_t = sigma_t_[material * negroups_ + g];
         scalar_flux_new_[idx] /= (sigma_t * volume);
         scalar_flux_new_[idx] += source_[idx];
-      } else if (volume > 0.0) {
-        // 2. If the FSR was not hit this iteration, but has been hit some
-        // previous iteration, then we simply set the new scalar flux to be
-        // equal to the contribution from the flat source alone.
-        scalar_flux_new_[idx] = source_[idx];
+      } else if (volume_sim_avg > 0.0) {
+        // 2. FSR not hit this iteration but hit previously. For cells carrying
+        // an external source, imputing source_ would inject a large upward
+        // bias (low-Sigma_t fixed-source cells) — keep last iteration's flux.
+        if (external_source_present_[sr]) {
+          scalar_flux_new_[idx] = scalar_flux_old_[idx];
+        } else {
+          scalar_flux_new_[idx] = source_[idx];
+        }
       } else {
         // If the FSR was not hit this iteration, and it has never been hit in
         // any iteration (i.e., volume is zero), then we want to set this to 0
@@ -1019,6 +1051,7 @@ void FlatSourceDomain::apply_external_source_to_source_region(
   const auto& discrete_energies = discrete->x();
   const auto& discrete_probs = discrete->p();
 
+  external_source_present_[source_region] = 1;
   for (int e = 0; e < discrete_energies.size(); e++) {
     int g = data::mg.get_group_index(discrete_energies[e]);
     external_source_[source_region * negroups_ + g] +=

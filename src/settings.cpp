@@ -266,6 +266,20 @@ void get_run_parameters(pugi::xml_node node_base)
         fatal_error("Unrecognized source shape: " + temp_str);
       }
     }
+    if (check_for_node(random_ray_node, "volume_estimator")) {
+      std::string est_str =
+        get_node_value(random_ray_node, "volume_estimator", true, true);
+      if (est_str == "naive") {
+        FlatSourceDomain::volume_estimator_ = RandomRayVolumeEstimator::NAIVE;
+      } else if (est_str == "simulation_averaged") {
+        FlatSourceDomain::volume_estimator_ =
+          RandomRayVolumeEstimator::SIMULATION_AVERAGED;
+      } else if (est_str == "hybrid") {
+        FlatSourceDomain::volume_estimator_ = RandomRayVolumeEstimator::HYBRID;
+      } else {
+        fatal_error("Unrecognized volume estimator: " + est_str);
+      }
+    }
     if (check_for_node(random_ray_node, "volume_normalized_flux_tallies")) {
       FlatSourceDomain::volume_normalized_flux_tallies_ =
         get_node_value_bool(random_ray_node, "volume_normalized_flux_tallies");

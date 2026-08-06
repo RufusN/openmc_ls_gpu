@@ -197,10 +197,24 @@ int64_t LinearSourceDomain::add_source_to_scalar_flux()
   const int t = 0;
   const int a = 0;
 
+  const int estimator = static_cast<int>(volume_estimator_);
+  const double min_hits = 1.5 * simulation::current_batch; // MIN_HITS_PER_BATCH
+
 #pragma omp target teams distribute parallel for reduction(+ : n_hits)
   for (int sr = 0; sr < n_source_regions_; sr++) {
 
-    double volume = volume_[sr];
+    const double volume_sim_avg = volume_[sr];
+    const double volume_naive = volume_naive_[sr];
+    const int is_small = (static_cast<double>(n_hits_[sr]) < min_hits);
+    double volume;
+    if (estimator == 0) { // NAIVE
+      volume = volume_naive;
+    } else if (estimator == 1) { // SIMULATION_AVERAGED
+      volume = volume_sim_avg;
+    } else { // HYBRID
+      volume = (external_source_present_[sr] || is_small) ? volume_naive
+                                                          : volume_sim_avg;
+    }
     int material = material_[sr];
 
     // Check if this cell was hit this iteration
@@ -220,11 +234,14 @@ int64_t LinearSourceDomain::add_source_to_scalar_flux()
         scalar_flux_new_[idx] /= volume;
         scalar_flux_new_[idx] += source_[idx];
         flux_moments_new_[idx] *= (1.0 / volume);
-      } else if (volume > 0.0) {
-        // 2. If the FSR was not hit this iteration, but has been hit some
-        // previous iteration, then we simply set the new scalar flux to be
-        // equal to the contribution from the flat source alone.
-        scalar_flux_new_[idx] = source_[idx];
+      } else if (volume_sim_avg > 0.0) {
+        // 2. Missed this iteration; keep old flux in external-source cells
+        // (source imputation there is badly biased — see hybrid estimator).
+        if (external_source_present_[sr]) {
+          scalar_flux_new_[idx] = scalar_flux_old_[idx];
+        } else {
+          scalar_flux_new_[idx] = source_[idx];
+        }
       } else {
         // If the FSR was not hit this iteration, and it has never been hit in
         // any iteration (i.e., volume is zero), then we want to set this to 0

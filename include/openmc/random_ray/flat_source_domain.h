@@ -87,6 +87,8 @@ struct TallyTask {
  * random ray simulation domain.
  */
 
+enum class RandomRayVolumeEstimator { NAIVE, SIMULATION_AVERAGED, HYBRID };
+
 class FlatSourceDomain {
 public:
   //----------------------------------------------------------------------------
@@ -120,6 +122,7 @@ public:
   //----------------------------------------------------------------------------
   // Static Data members
   static bool volume_normalized_flux_tallies_;
+  static RandomRayVolumeEstimator volume_estimator_;
 
   //----------------------------------------------------------------------------
   // Public Data members
@@ -139,6 +142,9 @@ public:
   vector<int> was_hit_;
   vector<double> volume_;
   vector<double> volume_t_;
+  vector<double> volume_naive_;
+  vector<int> n_hits_;
+  vector<int> external_source_present_;
   vector<int> position_recorded_;
   vector<Position> position_;
 
