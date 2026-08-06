@@ -174,6 +174,10 @@ n = n_source_regions_;
   for (int64_t sr = 0; sr < n; sr++) {
     centroid_t_[sr] += centroid_iteration_[sr];
     mom_matrix_t_[sr] += mom_matrix_[sr];
+    volume_naive_[sr] = volume_[sr] * normalization_factor;
+    if (was_hit_[sr]) {
+      n_hits_[sr]++;
+    }
     volume_t_[sr] += volume_[sr];
     volume_[sr] = volume_t_[sr] * volume_normalization_factor;
     if (volume_t_[sr] > 0.0) {
