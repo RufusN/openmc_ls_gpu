@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.22 FATAL_ERROR)
 project(openmc C CXX)
 find_package(OpenMP REQUIRED)
+# Host builds (plain gcc/clang): apply OpenMP flags so omp pragmas (incl. the
+# host-fallback of `omp target` regions) actually thread. Offload builds pass
+# their own flags via build_openmc.sh and already contain an openmp option.
+if(NOT CMAKE_CXX_FLAGS MATCHES "openmp|-mp")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fopenmp")
+  set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fopenmp")
+endif()
 
 # Set version numbers
 set(OPENMC_VERSION_MAJOR 0)
