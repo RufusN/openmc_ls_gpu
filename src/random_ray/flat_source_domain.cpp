@@ -1106,7 +1106,8 @@ void FlatSourceDomain::apply_external_source_to_cell_and_children(
 
 void FlatSourceDomain::count_external_source_regions()
 {
-#pragma omp parallel for reduction(+ : n_external_source_regions_)
+  int64_t n_ext_local = 0;
+#pragma omp parallel for reduction(+ : n_ext_local)
   for (int sr = 0; sr < n_source_regions_; sr++) {
     float total = 0.f;
     for (int e = 0; e < negroups_; e++) {
@@ -1114,9 +1115,10 @@ void FlatSourceDomain::count_external_source_regions()
       total += external_source_[se];
     }
     if (total != 0.f) {
-      n_external_source_regions_++;
+      n_ext_local++;
     }
   }
+  n_external_source_regions_ += n_ext_local;
 }
 
 void FlatSourceDomain::convert_external_sources()

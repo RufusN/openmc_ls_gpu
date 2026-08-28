@@ -422,7 +422,6 @@ void RandomRaySimulation::simulate()
     for (int i = 0; i < nrays; i++) {
       rays[i].initialize_ray(i, ray_source[i], work_index);
     }
-
     // Do all ray tracing
     /*
     #pragma omp target teams distribute parallel for num_teams(nrays) \
@@ -438,8 +437,11 @@ void RandomRaySimulation::simulate()
     for (block = 0; block < 1000; block++) {
 
       uint64_t intersections_begin = total_geometric_intersections_;
+      // NOTE: gcc silently zeroes OpenMP reductions over class members in
+      // target regions (host fallback) -> reduce into a local, then add.
+      uint64_t block_intersections = 0;
 #pragma omp target teams distribute parallel for num_teams(nrays)              \
-  reduction(+ : total_geometric_intersections_)
+  reduction(+ : block_intersections)
       for (int i = 0; i < nrays; i++) {
         RandomRay& ray = rays[i];
         ray.n_event_ = 0;
@@ -449,9 +451,9 @@ void RandomRaySimulation::simulate()
             break;
           ray.event_cross_surface();
         }
-        total_geometric_intersections_ += ray.n_event_;
+        block_intersections += ray.n_event_;
       }
-
+      total_geometric_intersections_ += block_intersections;
       if (total_geometric_intersections_ == intersections_begin)
         break;
 
